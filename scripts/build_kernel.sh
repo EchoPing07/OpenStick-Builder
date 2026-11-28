@@ -61,7 +61,39 @@ if "opp-1612800000" not in dts_txt:
 \t};
 };
 """
-    dts_f.write_text(dts_txt)
+
+# Reclaim ~91 MiB RAM reserved for unused cellular modem (mpss/mba) & video (venus)
+if "&mpss_mem" not in dts_txt:
+    dts_txt += """
+&bam_dmux {
+\tstatus = "disabled";
+};
+
+&bam_dmux_dma {
+\tstatus = "disabled";
+};
+
+&mba_mem {
+\tstatus = "disabled";
+};
+
+&mpss {
+\tstatus = "disabled";
+};
+
+&mpss_mem {
+\tstatus = "disabled";
+};
+
+&venus {
+\tstatus = "disabled";
+};
+
+&venus_mem {
+\tstatus = "disabled";
+};
+"""
+dts_f.write_text(dts_txt)
 
 cpuinfo_c = ksrc / "arch/arm64/kernel/cpuinfo.c"
 cpuinfo_txt = cpuinfo_c.read_text()

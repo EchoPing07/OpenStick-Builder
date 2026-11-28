@@ -14,11 +14,14 @@ EOF
 
 ./apk.static add --arch aarch64 -p ${BASE} --initdb -U --allow-untrusted \
     alpine-base \
+    glib-lang \
     musl-utils \
     networkmanager-cli \
     networkmanager-dnsmasq \
+    networkmanager-lang \
     networkmanager-tui \
     networkmanager-wifi \
+    newt-lang \
     wpa_supplicant
 
 mkdir -p ${BASE}/new/etc
@@ -52,7 +55,6 @@ EOF
 
 files="
     networkmanager
-    networkmanager-dispatcher
     wpa_cli
     wpa_supplicant
 "
@@ -97,7 +99,6 @@ files="
     /usr/libexec/nm-cloud-setup
     /usr/libexec/nm-daemon-helper
     /usr/libexec/nm-dhcp-helper
-    /usr/libexec/nm-dispatcher
     /usr/libexec/nm-priv-helper
 "
 for f in ${files}; do
@@ -114,6 +115,10 @@ for f in ${files}; do
 done
 
 cp /usr/lib/NetworkManager/ -a /new/usr/lib
+if [ -d /usr/share/locale/zh_CN ]; then
+    mkdir -p /new/usr/share/locale
+    cp -a /usr/share/locale/zh_CN /new/usr/share/locale/
+fi
 '
 
 cp -a ${BASE}/new/* ${CHROOT}/usr/local

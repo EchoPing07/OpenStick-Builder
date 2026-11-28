@@ -25,10 +25,9 @@ cp $(which qemu-aarch64-static) ${CHROOT}/usr/bin
 
 ./apk.static add -p ${CHROOT} --initdb -U --arch aarch64 --allow-untrusted alpine-base
 
-# install apps (pure Alpine, no modemmanager, no pmos)
+# install apps (pure Alpine, no modemmanager, no pmos; use BusyBox ntpd to save RAM)
 chroot ${CHROOT} ash -l -c "
 apk add \
-    chrony \
     dbus \
     e2fsprogs-extra \
     eudev \
@@ -95,19 +94,25 @@ rc-update add mount-ro shutdown
 rc-update add killprocs shutdown
 rc-update add savecache shutdown
 rc-update add sshd default
-rc-update add chronyd default
+rc-update add ntpd default
 rc-update add networkmanager default
-rc-update add networkmanager-dispatcher default
 rc-update add wpa_supplicant default
 rc-update add local default
 "
 
-# SSH configuration: PermitRootLogin yes
+# configure BusyBox ntpd with China NTP pools
+mkdir -p ${CHROOT}/etc/conf.d
+cat << 'EOF' > ${CHROOT}/etc/conf.d/ntpd
+NTPD_OPTS="-N -p ntp.aliyun.com -p ntp.tencent.com -p cn.pool.ntp.org"
+EOF
+
+# SSH configuration: PermitRootLogin yes & allow locale env forwarding
 mkdir -p ${CHROOT}/etc/ssh
 cat << EOF > ${CHROOT}/etc/ssh/sshd_config
 PermitRootLogin yes
 PasswordAuthentication yes
 PubkeyAuthentication yes
+AcceptEnv LANG LC_* LANGUAGE
 EOF
 
 # Pre-generate SSH host keys on the build host
@@ -153,18 +158,63 @@ cp -a ${PREBUILT}/lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin ${CHROOT}/lib/f
 mkdir -p ${CHROOT}/etc/modules-load.d
 echo "qcom_wcnss_pil" > ${CHROOT}/etc/modules-load.d/wcnss.conf
 
-# Chinese UTF-8 locale environment
+# Chinese UTF-8 locale environment & MOTD
 mkdir -p ${CHROOT}/etc/profile.d
 cat << 'EOF' > ${CHROOT}/etc/profile.d/locale.sh
 export LANG=zh_CN.UTF-8
 export LC_ALL=zh_CN.UTF-8
 export LANGUAGE=zh_CN:zh
 EOF
+chmod +x ${CHROOT}/etc/profile.d/locale.sh
 cat << 'EOF' > ${CHROOT}/etc/environment
 LANG=zh_CN.UTF-8
 LC_ALL=zh_CN.UTF-8
 LANGUAGE=zh_CN:zh
 EOF
+cat << 'EOF' > ${CHROOT}/etc/motd
+============================================================
+  UZ801 (MSM8916) - 定制 Alpine Linux (EchoPing07 编译)
+  USB 网络: 192.168.5.1 | 热点: Openstick (192.168.4.1)
+  常用命令: nmtui (网络/WiFi) | reboot bootloader (进fastboot)
+============================================================
+EOF
+
+# Support `reboot bootloader` / `reboot recovery` via LINUX_REBOOT_CMD_RESTART2 + qcom-pon
+aarch64-linux-gnu-gcc -static -Os -x c - -o ${CHROOT}/usr/sbin/reboot-mode << 'EOF'
+#include <linux/reboot.h>
+#include <stdio.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+int main(int argc, char **argv) {
+    if (argc < 2 || !argv[1][0]) {
+        fprintf(stderr, "Usage: %s <mode>\n", argv[0]);
+        return 1;
+    }
+    sync();
+    syscall(SYS_reboot, LINUX_REBOOT_MAGIC1, LINUX_REBOOT_MAGIC2,
+            LINUX_REBOOT_CMD_RESTART2, argv[1]);
+    perror("reboot");
+    return 1;
+}
+EOF
+${CHROOT}/usr/bin/qemu-aarch64-static ${CHROOT}/usr/sbin/reboot-mode >/dev/null 2>&1 && exit 1 || true
+rm -f ${CHROOT}/sbin/reboot
+cat << 'EOF' > ${CHROOT}/sbin/reboot
+#!/bin/sh
+case "${1:-}" in
+    ""|-*)
+        exec /bin/busybox reboot "$@"
+        ;;
+    *)
+        sync
+        sync
+        mount -o remount,ro / 2>/dev/null || true
+        exec /usr/sbin/reboot-mode "$1"
+        ;;
+esac
+EOF
+chmod +x ${CHROOT}/sbin/reboot
 
 # first boot auto-resize rootfs (resolve real block device even if /proc/mounts says /dev/root)
 mkdir -p ${CHROOT}/etc/local.d
@@ -235,6 +285,9 @@ chmod +x ${CHROOT}/etc/local.d/leds.start
 # copy gadget-tool templates and NCM gadget script
 cp -a configs/templates ${CHROOT}/etc/gt
 cp scripts/setup_ncm_gadget.sh ${CHROOT}/usr/local/bin
+
+# clean apk cache to save space
+rm -rf ${CHROOT}/var/cache/apk/*
 
 # backup rootfs
 rm -f alpine_rootfs.tgz
