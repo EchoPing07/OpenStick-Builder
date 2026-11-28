@@ -1,7 +1,7 @@
 #!/bin/sh -e
 
 export CHROOT=${CHROOT=$(pwd)/rootfs}
-export HOST_NAME=${HOST_NAME=OpenStick}
+export HOST_NAME=${HOST_NAME=UZ801}
 export ROOT_PASSWORD=${ROOT_PASSWORD=password}
 export RELEASE=${RELEASE=v3.24}
 export MIRROR=${MIRROR=http://dl-cdn.alpinelinux.org/alpine}

@@ -8,6 +8,9 @@ CONFIG_FRAGMENT="$(pwd)/configs/uz801_minimal.config"
 DTB_NAME="qcom/msm8916-yiming-uz801v3.dtb"
 CMDLINE="earlycon root=PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e console=ttyMSM0,115200 no_framebuffer=true rw rootwait"
 
+export KBUILD_BUILD_USER=${KBUILD_BUILD_USER:-EchoPing07}
+export KBUILD_BUILD_HOST=${KBUILD_BUILD_HOST:-github.com/EchoPing07}
+
 if [ ! -d "${KERNEL_SRC}/.git" ]; then
     rm -rf "${KERNEL_SRC}"
     git clone --depth=1 --branch "${KERNEL_BRANCH}" "${KERNEL_REPO}" "${KERNEL_SRC}"
@@ -59,6 +62,22 @@ if "opp-1612800000" not in dts_txt:
 };
 """
     dts_f.write_text(dts_txt)
+
+cpuinfo_c = ksrc / "arch/arm64/kernel/cpuinfo.c"
+cpuinfo_txt = cpuinfo_c.read_text()
+if "ARM Cortex-A53" not in cpuinfo_txt:
+    anchor = (
+        '\tif (compat)\n'
+        '\t\tseq_printf(m, "model name\\t: ARMv8 Processor rev %d (%s)\\n",\n'
+        '\t\t\t   MIDR_REVISION(midr), COMPAT_ELF_PLATFORM);'
+    )
+    replacement = (
+        anchor + '\n'
+        '\telse\n'
+        '\t\tseq_puts(m, "model name\\t: ARM Cortex-A53\\n");'
+    )
+    assert anchor in cpuinfo_txt, "cpuinfo.c anchor not found"
+    cpuinfo_c.write_text(cpuinfo_txt.replace(anchor, replacement, 1))
 EOF
 
 mkdir -p files "${MOD_OUT}"
@@ -72,7 +91,7 @@ make -C "${KERNEL_SRC}" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
 )
 
 make -C "${KERNEL_SRC}" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
-grep -E "CONFIG_(EXTCON_QCOM_SPMI_MISC|USB_CHIPIDEA_MSM|PHY_QCOM_USB_HS|ZRAM|ARM_QCOM_CPUFREQ_NVMEM|QCOM_TSENS)=" "${KERNEL_SRC}/.config"
+grep -E "CONFIG_(LOCALVERSION|EXTCON_QCOM_SPMI_MISC|USB_CHIPIDEA_MSM|PHY_QCOM_USB_HS|ZRAM|ARM_QCOM_CPUFREQ_NVMEM|QCOM_TSENS)=" "${KERNEL_SRC}/.config"
 make -C "${KERNEL_SRC}" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" Image.gz "${DTB_NAME}" modules
 make -C "${KERNEL_SRC}" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- INSTALL_MOD_PATH="${MOD_OUT}" modules_install
 
