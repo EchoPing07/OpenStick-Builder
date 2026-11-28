@@ -172,11 +172,13 @@ LC_ALL=zh_CN.UTF-8
 LANGUAGE=zh_CN:zh
 EOF
 cat << 'EOF' > ${CHROOT}/etc/motd
-============================================================
-  UZ801 (MSM8916) - 定制 Alpine Linux (EchoPing07 编译)
-  USB 网络: 192.168.5.1 | 热点: Openstick (192.168.4.1)
-  常用命令: nmtui (网络/WiFi) | reboot bootloader (进fastboot)
-============================================================
+█████╗ ██╗     ██████╗ ██╗███╗   ██╗███████╗
+██╔══██╗██║     ██╔══██╗██║████╗  ██║██╔════╝
+███████║██║     ██████╔╝██║██╔██╗ ██║█████╗  
+██╔══██║██║     ██╔═══╝ ██║██║╚██╗██║██╔══╝  
+██║  ██║███████╗██║     ██║██║ ╚████║███████╗
+╚═╝  ╚═╝╚══════╝╚═╝     ╚═╝╚═╝  ╚═══╝╚══════╝
+Welcome to Alpine Linux!
 EOF
 
 # Support `reboot bootloader` / `reboot recovery` via LINUX_REBOOT_CMD_RESTART2 + qcom-pon

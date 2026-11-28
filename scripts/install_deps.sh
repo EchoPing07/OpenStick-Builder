@@ -6,10 +6,13 @@ apt install -y \
     bc \
     binfmt-support \
     bison \
+    device-tree-compiler \
     flex \
     gcc-aarch64-linux-gnu \
+    gcc-arm-none-eabi \
     git \
     libelf-dev \
+    libfdt-dev \
     libssl-dev \
     make \
     openssh-client \

@@ -3,6 +3,9 @@
 echo "Install dependencies\n"
 scripts/install_deps.sh
 
+echo "\nBuild custom lk1st aboot\n"
+scripts/build_aboot.sh
+
 echo "\nBuild minimal mainline kernel\n"
 scripts/build_kernel.sh
 
