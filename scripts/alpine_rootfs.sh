@@ -172,7 +172,7 @@ LC_ALL=zh_CN.UTF-8
 LANGUAGE=zh_CN:zh
 EOF
 cat << 'EOF' > ${CHROOT}/etc/motd
-█████╗ ██╗     ██████╗ ██╗███╗   ██╗███████╗
+ █████╗ ██╗     ██████╗ ██╗███╗   ██╗███████╗
 ██╔══██╗██║     ██╔══██╗██║████╗  ██║██╔════╝
 ███████║██║     ██████╔╝██║██╔██╗ ██║█████╗  
 ██╔══██║██║     ██╔═══╝ ██║██║╚██╗██║██╔══╝  
@@ -238,7 +238,7 @@ fi
 EOF
 chmod +x ${CHROOT}/etc/local.d/resize-rootfs.start
 
-# CPU frequency scaling: 200MHz..1.61GHz (overclocked OPP table supports up to 1.94GHz) with schedutil
+# CPU frequency scaling: full unlocked range (200MHz..1.94GHz) with schedutil
 cat << 'EOF' > ${CHROOT}/etc/local.d/cpufreq.start
 #!/bin/sh
 POLICY="/sys/devices/system/cpu/cpufreq/policy0"
@@ -249,11 +249,7 @@ if [ -d "$POLICY" ]; then
         echo ondemand > "$POLICY/scaling_governor"
     fi
     [ -r "$POLICY/cpuinfo_min_freq" ] && cat "$POLICY/cpuinfo_min_freq" > "$POLICY/scaling_min_freq"
-    if grep -qw 1612800 "$POLICY/scaling_available_frequencies" 2>/dev/null; then
-        echo 1612800 > "$POLICY/scaling_max_freq"
-    elif [ -r "$POLICY/cpuinfo_max_freq" ]; then
-        cat "$POLICY/cpuinfo_max_freq" > "$POLICY/scaling_max_freq"
-    fi
+    [ -r "$POLICY/cpuinfo_max_freq" ] && cat "$POLICY/cpuinfo_max_freq" > "$POLICY/scaling_max_freq"
 fi
 EOF
 chmod +x ${CHROOT}/etc/local.d/cpufreq.start
