@@ -79,12 +79,41 @@ cat "${KERNEL_SRC}/arch/arm64/boot/Image.gz" \
     "${KERNEL_SRC}/arch/arm64/boot/dts/${DTB_NAME}" \
     > "${KERNEL_SRC}/arch/arm64/boot/Image.gz-dtb"
 
-mkbootimg \
-    --kernel "${KERNEL_SRC}/arch/arm64/boot/Image.gz-dtb" \
-    --base 0x80000000 \
-    --kernel_offset 0x00080000 \
-    --ramdisk_offset 0x02000000 \
-    --tags_offset 0x01e00000 \
-    --pagesize 2048 \
-    --cmdline "${CMDLINE}" \
-    -o files/boot.img
+python3 - "${KERNEL_SRC}/arch/arm64/boot/Image.gz-dtb" "${CMDLINE}" "files/boot.img" << 'EOF'
+import hashlib, pathlib, struct, sys
+
+kernel = pathlib.Path(sys.argv[1]).read_bytes()
+cmdline = sys.argv[2].encode("ascii")
+out_path = pathlib.Path(sys.argv[3])
+
+page_size = 2048
+kaddr = 0x80080000
+raddr = 0x82000000
+saddr = 0x80F00000
+taddr = 0x81E00000
+
+sha = hashlib.sha1()
+sha.update(kernel)
+sha.update(struct.pack("<I", len(kernel)))
+sha.update(b"")
+sha.update(struct.pack("<I", 0))
+sha.update(b"")
+sha.update(struct.pack("<I", 0))
+boot_id = sha.digest().ljust(32, b"\x00")
+
+header = struct.pack(
+    "<8s10I16s512s32s",
+    b"ANDROID!",
+    len(kernel), kaddr,
+    0, raddr,
+    0, saddr,
+    taddr, page_size, 0, 0,
+    b"",
+    cmdline[:511].ljust(512, b"\x00"),
+    boot_id,
+).ljust(page_size, b"\x00")
+
+pad = (-len(kernel)) % page_size
+out_path.write_bytes(header + kernel + b"\x00" * pad)
+print(f"Packed {out_path} ({out_path.stat().st_size} bytes)")
+EOF

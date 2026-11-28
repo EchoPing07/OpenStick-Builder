@@ -12,7 +12,6 @@ apt install -y \
     libelf-dev \
     libssl-dev \
     make \
-    mkbootimg \
     openssh-client \
     python3 \
     qemu-user-static \
