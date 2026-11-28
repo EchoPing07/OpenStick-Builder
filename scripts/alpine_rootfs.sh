@@ -34,16 +34,25 @@ apk add \
     eudev \
     gadget-tool \
     iptables \
+    musl-locales \
+    musl-locales-lang \
     openssh \
     openrc \
     shadow \
+    tzdata \
     udev-init-scripts \
     udev-init-scripts-openrc \
     wireless-regdb \
     iw
 
-# clear fstab
-rm -f /etc/fstab
+# setup timezone (China / Asia/Shanghai)
+cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
+echo 'Asia/Shanghai' > /etc/timezone
+
+# setup fstab for rootfs
+cat << 'FSTAB' > /etc/fstab
+PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e	/	ext4	defaults,noatime	0 1
+FSTAB
 "
 
 # extract NetworkManager from previous alpine version (v3.20)
@@ -86,6 +95,7 @@ rc-update add mount-ro shutdown
 rc-update add killprocs shutdown
 rc-update add savecache shutdown
 rc-update add sshd default
+rc-update add chronyd default
 rc-update add networkmanager default
 rc-update add networkmanager-dispatcher default
 rc-update add wpa_supplicant default
@@ -143,12 +153,36 @@ cp -a ${PREBUILT}/lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin ${CHROOT}/lib/f
 mkdir -p ${CHROOT}/etc/modules-load.d
 echo "qcom_wcnss_pil" > ${CHROOT}/etc/modules-load.d/wcnss.conf
 
-# first boot auto-resize rootfs
+# Chinese UTF-8 locale environment
+mkdir -p ${CHROOT}/etc/profile.d
+cat << 'EOF' > ${CHROOT}/etc/profile.d/locale.sh
+export LANG=zh_CN.UTF-8
+export LC_ALL=zh_CN.UTF-8
+export LANGUAGE=zh_CN:zh
+EOF
+cat << 'EOF' > ${CHROOT}/etc/environment
+LANG=zh_CN.UTF-8
+LC_ALL=zh_CN.UTF-8
+LANGUAGE=zh_CN:zh
+EOF
+
+# first boot auto-resize rootfs (resolve real block device even if /proc/mounts says /dev/root)
 mkdir -p ${CHROOT}/etc/local.d
 cat << 'EOF' > ${CHROOT}/etc/local.d/resize-rootfs.start
 #!/bin/sh
-rootdev=$(awk '$2 == "/" {print $1}' /proc/mounts)
-resize2fs "$rootdev"
+[ -f /etc/.rootfs_resized ] && exit 0
+rootdev=""
+if command -v findfs >/dev/null 2>&1; then
+    rootdev=$(findfs PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e 2>/dev/null || true)
+fi
+if [ -z "$rootdev" ] || [ ! -b "$rootdev" ]; then
+    majmin=$(mountpoint -d / 2>/dev/null || true)
+    devname=$(sed -n 's/^DEVNAME=//p' "/sys/dev/block/${majmin}/uevent" 2>/dev/null || true)
+    [ -n "$devname" ] && rootdev="/dev/$devname"
+fi
+if [ -n "$rootdev" ] && [ -b "$rootdev" ]; then
+    resize2fs "$rootdev" && touch /etc/.rootfs_resized
+fi
 EOF
 chmod +x ${CHROOT}/etc/local.d/resize-rootfs.start
 
@@ -197,18 +231,6 @@ set_netdev_led "green:*" "wlan0"
 set_netdev_led "blue:*" "usb0"
 EOF
 chmod +x ${CHROOT}/etc/local.d/leds.start
-
-# ZRAM swap: 128MB
-cat << 'EOF' > ${CHROOT}/etc/local.d/zram.start
-#!/bin/sh
-if [ -b /dev/zram0 ] && ! grep -q /dev/zram0 /proc/swaps; then
-    echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null || true
-    echo 134217728 > /sys/block/zram0/disksize
-    mkswap /dev/zram0 >/dev/null
-    swapon -p 100 /dev/zram0
-fi
-EOF
-chmod +x ${CHROOT}/etc/local.d/zram.start
 
 # copy gadget-tool templates and NCM gadget script
 cp -a configs/templates ${CHROOT}/etc/gt
