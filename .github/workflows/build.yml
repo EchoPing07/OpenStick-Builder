@@ -13,9 +13,6 @@ jobs:
       - name: Install dependencies
         run: sudo sh -e scripts/install_deps.sh
 
-      - name: Build custom lk1st aboot
-        run: sudo sh -e scripts/build_aboot.sh
-
       - name: Build minimal mainline kernel
         run: sudo sh -e scripts/build_kernel.sh
 
