@@ -72,6 +72,7 @@ make -C "${KERNEL_SRC}" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- defconfig
 )
 
 make -C "${KERNEL_SRC}" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+grep -E "CONFIG_(EXTCON_QCOM_SPMI_MISC|USB_CHIPIDEA_MSM|PHY_QCOM_USB_HS|ZRAM|ARM_QCOM_CPUFREQ_NVMEM|QCOM_TSENS)=" "${KERNEL_SRC}/.config"
 make -C "${KERNEL_SRC}" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" Image.gz "${DTB_NAME}" modules
 make -C "${KERNEL_SRC}" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- INSTALL_MOD_PATH="${MOD_OUT}" modules_install
 

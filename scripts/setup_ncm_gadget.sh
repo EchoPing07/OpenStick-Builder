@@ -8,6 +8,7 @@ DIR="${CONFIGFS}/${NAME}"
 NCM_HOST_ADDR="2a:85:da:41:eb:f9"
 NCM_DEV_ADDR="8a:b1:27:16:8e:a7"
 
+mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config 2>/dev/null || true
 [ -d "${CONFIGFS}" ] || { echo "USB Gadget configfs entry missing!"; exit 1; }
 [ -d "${DIR}" ] && { echo "USB Gadget already configured"; exit 0; }
 
