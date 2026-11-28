@@ -36,8 +36,8 @@ mkdir -p files
 
 make -C "${LK2ND_SRC}" -j"$(nproc)" \
     TOOLCHAIN_PREFIX=arm-none-eabi- \
-    LK2ND_DTBS="msm8916/msm8916-512mb-mtp.dtb" \
-    LK2ND_BUNDLE_DTB="msm8916/msm8916-512mb-mtp.dtb" \
+    LK2ND_DTBS="msm8916-512mb-mtp.dtb" \
+    LK2ND_BUNDLE_DTB="msm8916-512mb-mtp.dtb" \
     LK2ND_COMPATIBLE="yiming,uz801-v3" \
     PANIC_REBOOT_MODE=FASTBOOT_MODE \
     LK2ND_VERSION="uz801-EchoPing07" \
