@@ -12,5 +12,7 @@ cp ${PREBUILT}/rpm.mbn files/
 cp ${PREBUILT}/sbl1.mbn files/
 cp ${PREBUILT}/tz.mbn files/
 
-# Copy boot.img as-is (DO NOT MODIFY)
-cp ${PREBUILT}/boot.img files/
+# Copy boot.img from prebuilt only if not built from source
+if [ ! -f files/boot.img ]; then
+    cp ${PREBUILT}/boot.img files/
+fi

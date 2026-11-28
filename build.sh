@@ -3,6 +3,9 @@
 echo "Install dependencies\n"
 scripts/install_deps.sh
 
+echo "\nBuild minimal mainline kernel\n"
+scripts/build_kernel.sh
+
 echo "\nCopy prebuilt firmware\n"
 scripts/extract_fw.sh
 

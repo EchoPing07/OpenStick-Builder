@@ -4,9 +4,7 @@ export CHROOT=${CHROOT=$(pwd)/rootfs}
 export HOST_NAME=${HOST_NAME=OpenStick}
 export ROOT_PASSWORD=${ROOT_PASSWORD=password}
 export RELEASE=${RELEASE=v3.24}
-export PMOS_RELEASE=${PMOS_RELEASE=v25.12}
 export MIRROR=${MIRROR=http://dl-cdn.alpinelinux.org/alpine}
-export PMOS_MIRROR=${PMOS_MIRROR=http://mirror.postmarketos.org/postmarketos}
 export APK_STATIC_URL=https://gitlab.alpinelinux.org/api/v4/projects/5/packages/generic/v3.0.6/x86_64/apk.static
 export PREBUILT=${PREBUILT=$(pwd)/prebuilt/uz801}
 
@@ -16,7 +14,6 @@ mkdir -p ${CHROOT}/etc/apk
 cat << EOF >  ${CHROOT}/etc/apk/repositories
 ${MIRROR}/${RELEASE}/main
 ${MIRROR}/${RELEASE}/community
-@pmos ${PMOS_MIRROR}/${PMOS_RELEASE}
 EOF
 
 cp /etc/resolv.conf ${CHROOT}/etc/
@@ -28,9 +25,8 @@ cp $(which qemu-aarch64-static) ${CHROOT}/usr/bin
 
 ./apk.static add -p ${CHROOT} --initdb -U --arch aarch64 --allow-untrusted alpine-base
 
-# install apps (no kernel, no modemmanager, openssh instead of dropbear)
+# install apps (pure Alpine, no modemmanager, no pmos)
 chroot ${CHROOT} ash -l -c "
-apk add --allow-untrusted postmarketos-keys@pmos
 apk add \
     chrony \
     dbus \
@@ -38,10 +34,8 @@ apk add \
     eudev \
     gadget-tool \
     iptables \
-    msm-firmware-loader@pmos \
     openssh \
     openrc \
-    rmtfs \
     shadow \
     udev-init-scripts \
     udev-init-scripts-openrc \
@@ -92,7 +86,6 @@ rc-update add mount-ro shutdown
 rc-update add killprocs shutdown
 rc-update add savecache shutdown
 rc-update add sshd default
-rc-update add rmtfs default
 rc-update add networkmanager default
 rc-update add networkmanager-dispatcher default
 rc-update add wpa_supplicant default
@@ -134,20 +127,21 @@ cp configs/hotspot.nmconnection configs/usb.nmconnection ${CHROOT}/usr/local/etc
 chmod 0600 ${CHROOT}/usr/local/etc/NetworkManager/system-connections/*
 ln -s ../usr/local/etc/NetworkManager ${CHROOT}/etc/NetworkManager
 
-# copy kernel modules from prebuilt (must match kernel version in boot.img)
+# copy kernel modules (prefer freshly built kernel modules, fallback to prebuilt)
+MOD_SRC=${MOD_SRC:-$(pwd)/build/kernel_modules/lib/modules}
+[ -d "${MOD_SRC}" ] || MOD_SRC=${PREBUILT}/lib/modules
 rm -rf ${CHROOT}/lib/modules
-cp -a ${PREBUILT}/lib/modules ${CHROOT}/lib/
+cp -a "${MOD_SRC}" ${CHROOT}/lib/
 
-# copy WiFi firmware from prebuilt
+# copy only WiFi firmware (skip unused GPU/video firmware)
 rm -rf ${CHROOT}/lib/firmware
-cp -a ${PREBUILT}/lib/firmware ${CHROOT}/lib/
+mkdir -p ${CHROOT}/lib/firmware/wlan/prima
+cp -a ${PREBUILT}/lib/firmware/wcnss.* ${CHROOT}/lib/firmware/
+cp -a ${PREBUILT}/lib/firmware/wlan/prima/WCNSS_qcom_wlan_nv.bin ${CHROOT}/lib/firmware/wlan/prima/
 
 # WiFi module auto-load
 mkdir -p ${CHROOT}/etc/modules-load.d
 echo "qcom_wcnss_pil" > ${CHROOT}/etc/modules-load.d/wcnss.conf
-
-# CPU frequency scaling: ondemand governor
-echo "cpufreq_ondemand" > ${CHROOT}/etc/modules-load.d/cpufreq.conf
 
 # first boot auto-resize rootfs
 mkdir -p ${CHROOT}/etc/local.d
@@ -158,15 +152,63 @@ resize2fs "$rootdev"
 EOF
 chmod +x ${CHROOT}/etc/local.d/resize-rootfs.start
 
-# CPU frequency scaling: ondemand governor settings
+# CPU frequency scaling: 200MHz..1.61GHz (overclocked OPP table supports up to 1.94GHz) with schedutil
 cat << 'EOF' > ${CHROOT}/etc/local.d/cpufreq.start
 #!/bin/sh
-echo ondemand > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
-echo 75 > /sys/devices/system/cpu/cpufreq/ondemand/up_threshold
-echo 20000 > /sys/devices/system/cpu/cpufreq/ondemand/sampling_rate
-echo 4 > /sys/devices/system/cpu/cpufreq/ondemand/sampling_down_factor
+POLICY="/sys/devices/system/cpu/cpufreq/policy0"
+if [ -d "$POLICY" ]; then
+    if grep -qw schedutil "$POLICY/scaling_available_governors" 2>/dev/null; then
+        echo schedutil > "$POLICY/scaling_governor"
+    elif grep -qw ondemand "$POLICY/scaling_available_governors" 2>/dev/null; then
+        echo ondemand > "$POLICY/scaling_governor"
+    fi
+    [ -r "$POLICY/cpuinfo_min_freq" ] && cat "$POLICY/cpuinfo_min_freq" > "$POLICY/scaling_min_freq"
+    if grep -qw 1612800 "$POLICY/scaling_available_frequencies" 2>/dev/null; then
+        echo 1612800 > "$POLICY/scaling_max_freq"
+    elif [ -r "$POLICY/cpuinfo_max_freq" ]; then
+        cat "$POLICY/cpuinfo_max_freq" > "$POLICY/scaling_max_freq"
+    fi
+fi
 EOF
 chmod +x ${CHROOT}/etc/local.d/cpufreq.start
+
+# Status LEDs (Scheme A): Red=heartbeat, Green=wlan0, Blue=usb0
+cat << 'EOF' > ${CHROOT}/etc/local.d/leds.start
+#!/bin/sh
+set_netdev_led() {
+    pattern="$1"
+    iface="$2"
+    for led in /sys/class/leds/${pattern}; do
+        [ -d "$led" ] || continue
+        echo netdev > "$led/trigger" 2>/dev/null || continue
+        echo "$iface" > "$led/device_name"
+        echo 1 > "$led/link"
+        echo 1 > "$led/rx"
+        echo 1 > "$led/tx"
+    done
+}
+
+for led in /sys/class/leds/red:*; do
+    [ -d "$led" ] || continue
+    echo heartbeat > "$led/trigger" 2>/dev/null || true
+done
+
+set_netdev_led "green:*" "wlan0"
+set_netdev_led "blue:*" "usb0"
+EOF
+chmod +x ${CHROOT}/etc/local.d/leds.start
+
+# ZRAM swap: 128MB
+cat << 'EOF' > ${CHROOT}/etc/local.d/zram.start
+#!/bin/sh
+if [ -b /dev/zram0 ] && ! grep -q /dev/zram0 /proc/swaps; then
+    echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+    echo 134217728 > /sys/block/zram0/disksize
+    mkswap /dev/zram0 >/dev/null
+    swapon -p 100 /dev/zram0
+fi
+EOF
+chmod +x ${CHROOT}/etc/local.d/zram.start
 
 # copy gadget-tool templates and NCM gadget script
 cp -a configs/templates ${CHROOT}/etc/gt
