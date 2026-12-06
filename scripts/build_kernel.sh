@@ -6,7 +6,7 @@ KERNEL_SRC=${KERNEL_SRC:-$(pwd)/src/linux}
 MOD_OUT=${MOD_OUT:-$(pwd)/build/kernel_modules}
 CONFIG_FRAGMENT="$(pwd)/configs/uz801_minimal.config"
 DTB_NAME="qcom/msm8916-yiming-uz801v3.dtb"
-CMDLINE="earlycon root=PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e console=ttyMSM0,115200 no_framebuffer=true rw rootwait"
+CMDLINE="earlycon root=PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e console=ttyMSM0,115200 no_framebuffer=true ro rootwait"
 
 export KBUILD_BUILD_USER=${KBUILD_BUILD_USER:-EchoPing07}
 export KBUILD_BUILD_HOST=${KBUILD_BUILD_HOST:-github.com/EchoPing07}

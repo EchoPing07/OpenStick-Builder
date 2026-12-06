@@ -6,7 +6,7 @@ mkdir -p files mnt
 
 # create root img
 truncate -s 536870912 rootfs.raw
-mkfs.ext4 -L rootfs rootfs.raw
+mkfs.ext4 -e remount-ro -L rootfs rootfs.raw
 mount rootfs.raw mnt
 tar xpf alpine_rootfs.tgz -C mnt --exclude='./root/*' --exclude='./dev/*'
 

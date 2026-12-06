@@ -41,6 +41,7 @@ apk add \
     tzdata \
     udev-init-scripts \
     udev-init-scripts-openrc \
+    util-linux-misc \
     wireless-regdb \
     iw
 
@@ -48,9 +49,11 @@ apk add \
 cp /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
 echo 'Asia/Shanghai' > /etc/timezone
 
-# setup fstab for rootfs
+# setup fstab for rootfs (ro boot -> fsck -> remount rw; tmpfs for /tmp and /var/log)
 cat << 'FSTAB' > /etc/fstab
-PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e	/	ext4	defaults,noatime	0 1
+PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e	/	ext4	defaults,noatime,errors=remount-ro	0 1
+tmpfs	/tmp	tmpfs	nosuid,nodev,mode=1777,size=32M	0 0
+tmpfs	/var/log	tmpfs	nosuid,nodev,noexec,mode=0755,size=16M	0 0
 FSTAB
 "
 
@@ -86,6 +89,9 @@ rc-update add udev-trigger sysinit
 rc-update add udev-settle sysinit
 rc-update add udev-postmount default
 rc-update add hwclock boot
+rc-update add fsck boot
+rc-update add root boot
+rc-update add localmount boot
 rc-update add modules boot
 rc-update add sysctl boot
 rc-update add hostname boot
@@ -104,6 +110,20 @@ rc-update add local default
 mkdir -p ${CHROOT}/etc/conf.d
 cat << 'EOF' > ${CHROOT}/etc/conf.d/ntpd
 NTPD_OPTS="-N -p ntp.aliyun.com -p ntp.tencent.com -p cn.pool.ntp.org"
+EOF
+
+# ignore clock skew on batteryless RTC during boot e2fsck
+cat << 'EOF' > ${CHROOT}/etc/e2fsck.conf
+[options]
+broken_system_clock = true
+EOF
+
+# headless auto-repair fsck policy (never abort into an unreachable emergency shell)
+cat << 'EOF' > ${CHROOT}/etc/conf.d/fsck
+fsck_args="-A -y"
+fsck_on_battery="YES"
+fsck_shutdown="NO"
+fsck_abort_on_errors="NO"
 EOF
 
 # SSH configuration: PermitRootLogin yes & allow locale env forwarding
