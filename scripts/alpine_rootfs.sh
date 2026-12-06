@@ -280,6 +280,42 @@ set_netdev_led "blue:*" "usb0"
 EOF
 chmod +x ${CHROOT}/etc/local.d/leds.start
 
+# ZRAM swap (256MB) & VM tuning
+mkdir -p ${CHROOT}/etc/sysctl.d
+cat << 'EOF' > ${CHROOT}/etc/sysctl.d/99-zram.conf
+vm.swappiness = 100
+vm.page-cluster = 0
+EOF
+
+cat << 'EOF' > ${CHROOT}/etc/local.d/zram.start
+#!/bin/sh
+ZRAM_DEV="/dev/zram0"
+ZRAM_BYTES=$((256 * 1024 * 1024))
+
+if [ ! -b "$ZRAM_DEV" ]; then
+    modprobe zram num_devices=1 2>/dev/null || true
+fi
+
+[ -b "$ZRAM_DEV" ] || exit 0
+
+if grep -q "^${ZRAM_DEV} " /proc/swaps 2>/dev/null; then
+    exit 0
+fi
+
+echo 1 > /sys/block/zram0/reset 2>/dev/null || true
+
+for algo in lz4 zstd; do
+    if grep -qw "$algo" /sys/block/zram0/comp_algorithm 2>/dev/null; then
+        echo "$algo" > /sys/block/zram0/comp_algorithm 2>/dev/null && break
+    fi
+done
+
+echo "$ZRAM_BYTES" > /sys/block/zram0/disksize
+mkswap "$ZRAM_DEV" >/dev/null
+swapon -p 100 "$ZRAM_DEV" 2>/dev/null || swapon "$ZRAM_DEV"
+EOF
+chmod +x ${CHROOT}/etc/local.d/zram.start
+
 # copy gadget-tool templates and NCM gadget script
 cp -a configs/templates ${CHROOT}/etc/gt
 cp scripts/setup_ncm_gadget.sh ${CHROOT}/usr/local/bin
