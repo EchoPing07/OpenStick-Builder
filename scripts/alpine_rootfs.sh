@@ -3,7 +3,7 @@
 export CHROOT=${CHROOT=$(pwd)/rootfs}
 export HOST_NAME=${HOST_NAME=UZ801}
 export ROOT_PASSWORD=${ROOT_PASSWORD=password}
-export RELEASE=${RELEASE=v3.24}
+export RELEASE=${RELEASE=v3.25}
 export MIRROR=${MIRROR=http://dl-cdn.alpinelinux.org/alpine}
 export APK_STATIC_URL=https://gitlab.alpinelinux.org/api/v4/projects/5/packages/generic/v3.0.6/x86_64/apk.static
 export PREBUILT=${PREBUILT=$(pwd)/prebuilt/uz801}
