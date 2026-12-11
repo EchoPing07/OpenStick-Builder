@@ -123,6 +123,11 @@ fi
 
 cp -a ${BASE}/new/* ${CHROOT}/usr/local
 
+# OpenRC >= 0.64 (Alpine v3.25+) no longer scans /usr/local/etc/init.d
+mkdir -p ${CHROOT}/etc/init.d ${CHROOT}/etc/conf.d
+cp -a ${BASE}/new/etc/init.d/* ${CHROOT}/etc/init.d/
+cp -a ${BASE}/new/etc/conf.d/* ${CHROOT}/etc/conf.d/
+
 # add chroot helper script
 cat << EOF > ${CHROOT}/usr/local/bin/chroot.sh
 #!/bin/sh

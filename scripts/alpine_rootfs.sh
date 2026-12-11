@@ -27,6 +27,7 @@ cp $(which qemu-aarch64-static) ${CHROOT}/usr/bin
 
 # install apps (pure Alpine, no modemmanager, no pmos; use BusyBox ntpd to save RAM)
 chroot ${CHROOT} ash -l -c "
+set -e
 apk add \
     dbus \
     e2fsprogs-extra \
@@ -62,6 +63,7 @@ scripts/extract_networkmanager.sh
 
 # setup alpine
 chroot ${CHROOT} ash -l -c "
+set -e
 # set root password
 echo 'root:${ROOT_PASSWORD}' | chpasswd
 
